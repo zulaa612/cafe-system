@@ -10,7 +10,7 @@ import {
   index,
   uniqueIndex,
   check,
-  date
+  date,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -162,3 +162,30 @@ export const userDiscounts = pgTable(
     ),
   ],
 );
+
+export const marketingMessages = pgTable("marketing_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+
+  discountId: uuid("discount_id")
+    .notNull()
+    .unique()
+    .references(() => userDiscounts.id),
+
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+
+  phone: text("phone").notNull(),
+
+  status: text("status").notNull().default("pending"),
+
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+  })
+    .notNull()
+    .defaultNow(),
+
+  sentAt: timestamp("sent_at", {
+    withTimezone: true,
+  }),
+});

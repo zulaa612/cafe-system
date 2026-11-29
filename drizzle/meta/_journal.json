@@ -36,6 +36,13 @@
       "when": 1795968276124,
       "tag": "0004_jittery_roulette",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795971592793,
+      "tag": "0005_minor_thunderbird",
+      "breakpoints": true
     }
   ]
 }
