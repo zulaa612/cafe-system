@@ -13,7 +13,7 @@ export function WeekNavigation({
     onRefresh,
 }: Props) {
     return (
-        <div className="flex items-center justify-between rounded-2xl bg-white p-4">
+        <div className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl">
             <button onClick={() => onChange(-1)}>
                 <ChevronLeft />
             </button>

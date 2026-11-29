@@ -1,5 +1,5 @@
 import { connection, NextResponse } from "next/server";
-import { desc, eq,sql, and, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { orders, orderItems, products, users } from "@/app/db/schema";
 import { db } from "@/app/db";
 import { requireAdmin } from "@/lib/require-admin";
@@ -54,11 +54,15 @@ export async function GET(request: Request) {
       .from(orders)
       .innerJoin(users, eq(orders.userId, users.id))
       .where(
-        sql`
+        and(
+          eq(orders.paymentStatus, "paid"),
+          ne(orders.status, "cancelled"),
+          sql`
         ${localCreatedAt} >= CAST(${weekStart} AS date)
         AND ${localCreatedAt} <
           CAST(${weekStart} AS date) + INTERVAL '7 days'
       `,
+        ),
       )
       .orderBy(desc(orders.createdAt))
       .limit(500);
@@ -77,18 +81,11 @@ export async function GET(request: Request) {
       .from(orderItems)
       .leftJoin(products, eq(orderItems.productId, products.id))
       .where(
-        and(
-          eq(orders.paymentStatus, "paid"),
-          ne(orders.status, "cancelled"),
-          sql`
-      ${localCreatedAt} >= CAST(${weekStart} AS date)
-      AND ${localCreatedAt} <
-        CAST(${weekStart} AS date) + INTERVAL '7 days'
-    `,
+        inArray(
+          orderItems.orderId,
+          data.map((order) => order.id),
         ),
-      )
-      .orderBy(desc(orders.createdAt))
-      .limit(500);
+      );
 
     const itemMap = new Map<string, typeof items>();
 

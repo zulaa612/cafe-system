@@ -8,20 +8,29 @@ export function CustomerCard({
 }: {
   customer: CustomerHistory;
 }) {
+  const totalSpent = customer.orders.reduce(
+    (sum, order) => sum + order.totalAmount,
+    0,
+  );
   return (
-    <details className="rounded-2xl bg-white p-5 shadow-sm">
+    <details className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl">
       <summary className="cursor-pointer font-semibold">
         {customer.name}
-        <span className="ml-3 text-sm text-gray-500">
+
+        <span className="ml-3 text-sm text-white">
           {customer.orders.length} orders
+        </span>
+
+        <span className="ml-3 text-sm text-[#6d4936]">
+          {money(totalSpent)}
         </span>
       </summary>
 
-      <p className="mt-2 text-sm text-gray-500">{customer.phone}</p>
+      <p className="mt-2 text-sm text-white">{customer.phone}</p>
 
       <div className="mt-4 space-y-4">
         {customer.orders.map((order) => (
-          <div key={order.id} className="rounded-xl bg-[#faf7f2] p-4">
+          <div key={order.id} className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl">
             <div className="flex justify-between">
               <p className="font-medium">
                 {new Date(order.createdAt).toLocaleString("mn-MN", {

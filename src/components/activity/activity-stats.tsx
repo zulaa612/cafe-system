@@ -16,8 +16,8 @@ export function ActivityStats({
                 ["Customers", customers.length],
                 ["Orders", orders],
             ].map(([label, value]) => (
-                <div key={label} className="rounded-2xl bg-white p-5">
-                    <p className="text-sm text-gray-500">{label}</p>
+                <div key={label} className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl">
+                    <p className="text-sm">{label}</p>
                     <p className="mt-2 text-3xl font-bold">{value}</p>
                 </div>
             ))}

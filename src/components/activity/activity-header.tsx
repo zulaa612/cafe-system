@@ -6,7 +6,7 @@ export function ActivityHeader() {
     <>
       <header className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-semibold text-[#6d4936]">
+          <p className="text-xs font-semibold text-white">
             PINECONE COFFEE HOUSE / ADMIN
           </p>
           <h1 className="mt-2 text-3xl font-bold">
