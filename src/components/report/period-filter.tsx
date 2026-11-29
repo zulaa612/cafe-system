@@ -40,7 +40,7 @@ export default function PeriodFilter({
 
             <button
                 onClick={onRefresh}
-                className="flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm"
+                className="flex items-center gap-2 rounded-xl border bg-white text-[#6d4936] px-4 py-2 text-sm"
             >
                 <RefreshCw size={16} />
                 Refresh

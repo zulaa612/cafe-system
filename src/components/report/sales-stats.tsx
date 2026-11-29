@@ -30,9 +30,9 @@ export default function SalesStats({
             {stats.map((stat) => (
                 <div
                     key={stat.label}
-                    className="rounded-2xl border border-[#eee5dc] bg-white p-6 shadow-sm"
+                    className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl text-center"
                 >
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-white">
                         {stat.label}
                     </p>
                     <h2 className="mt-3 text-2xl font-bold">
