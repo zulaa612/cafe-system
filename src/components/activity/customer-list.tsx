@@ -8,7 +8,7 @@ export function CustomerList({
 }) {
     if (customers.length === 0) {
         return (
-            <p className="rounded-2xl bg-white p-8 text-center">
+            <p className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl text-center">
                 No orders for this week.
             </p>
         );

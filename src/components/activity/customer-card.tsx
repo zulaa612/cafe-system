@@ -1,4 +1,5 @@
 import type { CustomerHistory } from "@/app/admin/activity/types";
+import { CustomerPreferences } from "./customer-preferences";
 
 const money = (value: number) =>
   `${value.toLocaleString("mn-MN")}₮`;
@@ -21,14 +22,18 @@ export function CustomerCard({
           {customer.orders.length} orders
         </span>
 
-        <span className="ml-3 text-sm text-[#6d4936]">
+        <span className="ml-3 text-sm text-white">
           {money(totalSpent)}
         </span>
       </summary>
 
       <p className="mt-2 text-sm text-white">{customer.phone}</p>
 
-      <div className="mt-4 space-y-4">
+      <div className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl text-center">
+        <CustomerPreferences customer={customer} />
+      </div>
+
+      <div className="mt-5 space-y-4">
         {customer.orders.map((order) => (
           <div key={order.id} className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl">
             <div className="flex justify-between">
