@@ -29,6 +29,13 @@
       "when": 1795403329394,
       "tag": "0003_slippery_magdalene",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795968276124,
+      "tag": "0004_jittery_roulette",
+      "breakpoints": true
     }
   ]
 }
