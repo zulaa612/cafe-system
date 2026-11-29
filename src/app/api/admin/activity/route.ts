@@ -1,5 +1,5 @@
 import { connection, NextResponse } from "next/server";
-import { desc, eq, inArray, sql, and, ne } from "drizzle-orm";
+import { desc, eq,sql, and, ne } from "drizzle-orm";
 import { orders, orderItems, products, users } from "@/app/db/schema";
 import { db } from "@/app/db";
 import { requireAdmin } from "@/lib/require-admin";
