@@ -1,8 +1,7 @@
 import { connection, NextResponse } from "next/server";
-import { desc, eq, inArray, sql } from "drizzle-orm";
-
+import { desc, eq, inArray, sql, and, ne } from "drizzle-orm";
+import { orders, orderItems, products, users } from "@/app/db/schema";
 import { db } from "@/app/db";
-import { orders, orderItems, users } from "@/app/db/schema";
 import { requireAdmin } from "@/lib/require-admin";
 
 export async function GET(request: Request) {
@@ -71,17 +70,25 @@ export async function GET(request: Request) {
     const items = await db
       .select({
         orderId: orderItems.orderId,
-        productName: orderItems.productName,
+        productName: products.name,
         quantity: orderItems.quantity,
         subtotal: orderItems.subtotal,
       })
       .from(orderItems)
+      .leftJoin(products, eq(orderItems.productId, products.id))
       .where(
-        inArray(
-          orderItems.orderId,
-          data.map((order) => order.id),
+        and(
+          eq(orders.paymentStatus, "paid"),
+          ne(orders.status, "cancelled"),
+          sql`
+      ${localCreatedAt} >= CAST(${weekStart} AS date)
+      AND ${localCreatedAt} <
+        CAST(${weekStart} AS date) + INTERVAL '7 days'
+    `,
         ),
-      );
+      )
+      .orderBy(desc(orders.createdAt))
+      .limit(500);
 
     const itemMap = new Map<string, typeof items>();
 
@@ -127,9 +134,11 @@ export async function GET(request: Request) {
         status: order.status,
         paymentStatus: order.paymentStatus,
         totalAmount: order.totalAmount,
-        items: (itemMap.get(order.id) ?? []).map(
-          ({ orderId, ...item }) => item,
-        ),
+        items: (itemMap.get(order.id) ?? []).map((item) => ({
+          productName: item.productName ?? "Deleted product",
+          quantity: item.quantity,
+          subtotal: item.subtotal,
+        })),
       });
     }
 
