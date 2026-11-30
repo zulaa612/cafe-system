@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -17,6 +18,9 @@ export default function OnboardingPage() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (loading) return;
+
     setError("");
 
     const trimmedName = name.trim();
@@ -31,10 +35,11 @@ export default function OnboardingPage() {
       setError("The phone number must be 8 digits.");
       return;
     }
+
     setLoading(true);
 
     try {
-      const response = await fetch("api/onboarding", {
+      const response = await fetch("/api/onboarding", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -44,16 +49,27 @@ export default function OnboardingPage() {
           phone: normalizedPhone,
         }),
       });
+
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error ?? "Error saving data.");
+        throw new Error(
+          data.error ?? "Error saving your information."
+        );
       }
 
-      router.replace("/auth/redirect");
+      router.replace(
+        typeof data.redirectTo === "string"
+          ? data.redirectTo
+          : "/auth/redirect"
+      );
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Please, try again.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -72,10 +88,14 @@ export default function OnboardingPage() {
     return (
       <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] p-5 text-white">
         <CoffeeBackground />
+
         <div className="relative z-10 text-center">
           <p>Please sign in to your account first.</p>
 
-          <Link href="/" className="mt-4 inline-block text-amber-300 underline">
+          <Link
+            href="/"
+            className="mt-4 inline-block text-amber-300 underline"
+          >
             Back to Home
           </Link>
         </div>
@@ -84,30 +104,30 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] flex items-center justify-center p-5">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] p-5">
       <CoffeeBackground />
-      {/*Card sc*/}
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/4 p-8 md:p-10 text-center backdrop-blur-md shadow-2xl">
-        {/*Logo*/}
-        <div className="mb-5 flex flex-col  items-center">
+
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/10 p-8 text-center shadow-2xl backdrop-blur-md md:p-10">
+        {/* Logo */}
+        <div className="mb-5 flex flex-col items-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/30 bg-amber-500/10 text-2xl">
             ☕
           </div>
 
-          <p className="animate-fade-up delay-100 text-xs md:text-sm tracking-[0.5em] font-sans uppercase text-amber-200/80">
+          <p className="animate-fade-up delay-100 font-sans text-xs uppercase tracking-[0.5em] text-amber-200/80 md:text-sm">
             Welcome to
           </p>
 
-          <h1 className="animate-fade-up delay-200 font-bold font-sans mt-3 text-6xl md:text-6xl leading-tight bg-linear-to-bl from-[#ffffff] to-[#eed70a] bg-clip-text text-transparent">
+          <h1 className="animate-fade-up delay-200 mt-3 bg-linear-to-bl from-white to-[#eed70a] bg-clip-text font-sans text-6xl font-bold leading-tight text-transparent">
             Pinecone Coffee House
           </h1>
         </div>
 
         <div className="mx-auto my-6 h-px w-24 bg-linear-to-r from-transparent via-amber-400 to-transparent" />
 
-        {/*Form sc*/}
+        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/*Name */}
+          {/* Name */}
           <div>
             <label
               htmlFor="name"
@@ -126,11 +146,11 @@ export default function OnboardingPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={user?.firstName ?? "Enter your name"}
-              className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 placeholder: text-white/40 focus:border-amber-300 focus:outline-none"
+              className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white placeholder:text-white/40 focus:border-amber-300 focus:outline-none"
             />
           </div>
 
-          {/*Phone*/}
+          {/* Phone */}
           <div>
             <label
               htmlFor="phone"
@@ -140,7 +160,7 @@ export default function OnboardingPage() {
             </label>
 
             <div className="flex overflow-hidden rounded-xl border border-white/20 bg-white/10 focus-within:border-amber-300">
-              <span className="flex items-center border-r boder-white/20 px-4 text-amber-200 ">
+              <span className="flex items-center border-r border-white/20 px-4 text-amber-200">
                 +976
               </span>
 
@@ -153,7 +173,9 @@ export default function OnboardingPage() {
                 maxLength={8}
                 value={phone}
                 onChange={(e) =>
-                  setPhone(e.target.value.replace(/\D/g, "").slice(0, 8))
+                  setPhone(
+                    e.target.value.replace(/\D/g, "").slice(0, 8)
+                  )
                 }
                 placeholder="99115533"
                 className="w-full bg-transparent px-4 py-3 text-white placeholder:text-white/40 focus:outline-none"
@@ -161,18 +183,18 @@ export default function OnboardingPage() {
             </div>
           </div>
 
-          {/*Error*/}
+          {/* Error */}
           {error && (
             <p role="alert" className="text-sm text-red-300">
               {error}
             </p>
           )}
 
-          {/*Submit */}
+          {/* Submit */}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-linear-to-r from-[#a55f09] py-4 font-medium text-white shaodw-lg shadow-amber-950/50 transition-all hover:sclae-[1.02] active:sclae-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-full bg-linear-to-r from-[#a55f09] py-4 font-medium text-white shadow-lg shadow-amber-950/50 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Saving..." : "Continue"}
           </button>

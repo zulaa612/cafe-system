@@ -28,7 +28,7 @@ export default function ProductForm({
                 role="dialog"
                 aria-modal="true"
                 aria-label={editing ? "Edit Product" : "Add Product"}
-                className="my-auto w-full max-w-lg rounded-2xl bg-[#faf7f2] p-6"
+                className="w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-3 shadow-2xl text-black"
             >
                 <h2 className="mb-5 text-2xl font-bold">
                     {editing ? "Edit Product" : "Add Product"}
