@@ -6,29 +6,27 @@ import ClientUserButton from "@/components/ui/client-user-button";
 import { useCart } from "@/components/cart/cart-provider";
 import CartItemCard from "@/components/cart/cart-item-card";
 import { CoffeeBackground } from "@/components/ui/CoffeeBackground";
-import { useActiveDiscount } from "./use-active-discount";
 
 type Props = {
     placing: boolean;
     error: string;
     onCheckout: () => void;
+    discountLoading: boolean;
+    percentage: number;
+    discountAmount: number;
+    finalTotal: number;
 };
 
 export default function CartContent({
     placing,
     error,
     onCheckout,
+    discountLoading,
+    percentage,
+    discountAmount,
+    finalTotal
 }: Props) {
     const { items, total, ready } = useCart();
-    const { discount, loading: discountLoading } = useActiveDiscount();
-
-    const percentage =
-        discount && [5, 10].includes(discount.percentage)
-            ? discount.percentage
-            : 0;
-
-    const discountAmount = Math.floor((total * percentage) / 100);
-    const finalTotal = total - discountAmount;
 
     return (
         <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] p-5">

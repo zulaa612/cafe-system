@@ -1,15 +1,8 @@
 import { connection, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import {
-  and,
-  desc,
-  eq,
-  gt,
-  inArray,
-  isNull,
-  notInArray,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, notExists } from "drizzle-orm";
+
+import { db } from "@/app/db";
 import {
   users,
   orders,
@@ -17,12 +10,24 @@ import {
   orderItems,
   userDiscounts,
 } from "@/app/db/schema";
-import { db } from "@/app/db";
 
 type CartItem = {
   productId: string;
   quantity: number;
 };
+
+type OrderLineItem = {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+};
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const MAX_AMOUNT = 2147483647;
 
 export async function GET() {
   await connection();
@@ -50,6 +55,10 @@ export async function GET() {
         status: orders.status,
         paymentStatus: orders.paymentStatus,
         totalAmount: orders.totalAmount,
+        subtotalAmount: orders.subtotalAmount,
+        discountAmount: orders.discountAmount,
+        discountId: orders.discountId,
+        wireIntentId: orders.wireIntentId,
         createdAt: orders.createdAt,
       })
       .from(orders)
@@ -89,7 +98,27 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => null);
+
     const items: unknown = body?.items;
+    const expectedTotal: unknown = body?.expectedTotal;
+    const expectedDiscountId: unknown = body?.expectedDiscountId;
+
+    if (
+      typeof expectedTotal !== "number" ||
+      !Number.isSafeInteger(expectedTotal) ||
+      expectedTotal <= 0 ||
+      expectedTotal > MAX_AMOUNT ||
+      !(
+        expectedDiscountId === null ||
+        (typeof expectedDiscountId === "string" &&
+          UUID_REGEX.test(expectedDiscountId))
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Invalid checkout information" },
+        { status: 400 },
+      );
+    }
 
     if (!Array.isArray(items) || items.length === 0 || items.length > 30) {
       return NextResponse.json({ error: "Invalid cart" }, { status: 400 });
@@ -101,9 +130,7 @@ export async function POST(request: Request) {
       if (
         !item ||
         typeof item.productId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-          item.productId,
-        ) ||
+        !UUID_REGEX.test(item.productId) ||
         !Number.isSafeInteger(item.quantity) ||
         item.quantity < 1 ||
         item.quantity > 20
@@ -120,9 +147,9 @@ export async function POST(request: Request) {
       });
     }
 
-    const ids = cart.map((item) => item.productId);
+    const productIds = cart.map((item) => item.productId);
 
-    if (new Set(ids).size !== ids.length) {
+    if (new Set(productIds).size !== productIds.length) {
       return NextResponse.json(
         { error: "Duplicate product IDs" },
         { status: 400 },
@@ -132,13 +159,15 @@ export async function POST(request: Request) {
     const foundProducts = await db
       .select()
       .from(products)
-      .where(inArray(products.id, ids));
+      .where(inArray(products.id, productIds));
 
     const productMap = new Map(
       foundProducts.map((product) => [product.id, product]),
     );
 
-    const lineItems = cart.map((item) => {
+    const lineItems: OrderLineItem[] = [];
+
+    for (const item of cart) {
       const product = productMap.get(item.productId);
 
       if (
@@ -147,25 +176,39 @@ export async function POST(request: Request) {
         !Number.isSafeInteger(product.price) ||
         product.price <= 0
       ) {
-        throw new Error("Product unavailable");
+        return NextResponse.json(
+          { error: "Product unavailable" },
+          { status: 409 },
+        );
       }
 
-      return {
+      const subtotal = product.price * item.quantity;
+
+      if (!Number.isSafeInteger(subtotal) || subtotal > MAX_AMOUNT) {
+        return NextResponse.json(
+          { error: "Invalid item subtotal" },
+          { status: 400 },
+        );
+      }
+
+      lineItems.push({
         productId: product.id,
         productName: product.name,
         quantity: item.quantity,
         unitPrice: product.price,
-        subtotal: product.price * item.quantity,
-      };
-    });
+        subtotal,
+      });
+    }
 
-    const totalAmount = lineItems.reduce((sum, item) => sum + item.subtotal, 0);
+    const subtotalAmount = lineItems.reduce(
+      (sum, item) => sum + item.subtotal,
+      0,
+    );
 
     if (
-      !Number.isSafeInteger(totalAmount) ||
-      totalAmount <= 0 ||
-      totalAmount > 2147483647 ||
-      lineItems.some((item) => !Number.isSafeInteger(item.subtotal))
+      !Number.isSafeInteger(subtotalAmount) ||
+      subtotalAmount <= 0 ||
+      subtotalAmount > MAX_AMOUNT
     ) {
       return NextResponse.json(
         { error: "Invalid total amount" },
@@ -187,12 +230,11 @@ export async function POST(request: Request) {
             gt(userDiscounts.expiresAt, new Date()),
             isNull(userDiscounts.usedAt),
 
-            notInArray(
-              userDiscounts.id,
+            notExists(
               tx
-                .select({ id: orders.discountId })
+                .select({ id: orders.id })
                 .from(orders)
-                .where(sql`${orders.discountId} IS NOT NULL`),
+                .where(eq(orders.discountId, userDiscounts.id)),
             ),
           ),
         )
@@ -204,9 +246,18 @@ export async function POST(request: Request) {
           ? discount.percentage
           : 0;
 
-      const discountAmount = Math.floor((totalAmount * percentage) / 100);
+      const discountAmount = Math.floor((subtotalAmount * percentage) / 100);
 
-      const finalAmount = totalAmount - discountAmount;
+      const finalAmount = subtotalAmount - discountAmount;
+
+      const selectedDiscountId = percentage > 0 ? discount!.id : null;
+
+      if (
+        finalAmount !== expectedTotal ||
+        selectedDiscountId !== expectedDiscountId
+      ) {
+        throw new Error("CHECKOUT_QUOTE_CHANGED");
+      }
 
       const [newOrder] = await tx
         .insert(orders)
@@ -214,9 +265,9 @@ export async function POST(request: Request) {
           userId: user.id,
           status: "pending",
           paymentStatus: "unpaid",
-          subtotalAmount: totalAmount,
+          subtotalAmount,
           discountAmount,
-          discountId: percentage > 0 ? discount!.id : null,
+          discountId: selectedDiscountId,
           totalAmount: finalAmount,
         })
         .returning();
@@ -233,6 +284,39 @@ export async function POST(request: Request) {
 
     return NextResponse.json(order, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "CHECKOUT_QUOTE_CHANGED") {
+      return NextResponse.json(
+        {
+          error:
+            "Your cart price or discount has changed. Please refresh your cart before placing the order.",
+        },
+        { status: 409 },
+      );
+    }
+
+    const dbError = error as {
+      code?: string;
+      constraint_name?: string;
+      cause?: {
+        code?: string;
+        constraint_name?: string;
+      };
+    };
+
+    const code = dbError.cause?.code ?? dbError.code;
+    const constraint =
+      dbError.cause?.constraint_name ?? dbError.constraint_name;
+
+    if (code === "23505" && constraint === "orders_discount_id_unique") {
+      return NextResponse.json(
+        {
+          error:
+            "This discount is already reserved by another order. Please refresh your cart.",
+        },
+        { status: 409 },
+      );
+    }
+
     console.error("POST orders:", error);
 
     return NextResponse.json(

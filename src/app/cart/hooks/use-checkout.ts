@@ -3,15 +3,19 @@
 import { useState } from "react";
 import { useCart } from "@/components/cart/cart-provider";
 
+type CheckoutQuote = {
+  expectedTotal: number;
+  expectedDiscountId: string | null;
+};
+
 export function useCheckout() {
   const { items, ready, clearCart } = useCart();
-
   const [placing, setPlacing] = useState(false);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [orderId, setOrderId] = useState<string | null>(null);
 
-  async function placeOrder() {
+  async function placeOrder(quote: CheckoutQuote) {
     if (!ready || !items.length || placing) return;
 
     setPlacing(true);
@@ -26,6 +30,8 @@ export function useCheckout() {
             productId: item.id,
             quantity: item.quantity,
           })),
+          expectedTotal: quote.expectedTotal,
+          expectedDiscountId: quote.expectedDiscountId,
         }),
       });
 

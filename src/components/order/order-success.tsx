@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CoffeeBackground } from "../ui/CoffeeBackground";
 
 type Props = {
     orderId: string;
@@ -16,8 +17,9 @@ export default function OrderSuccess({
     onPay,
 }: Props) {
     return (
-        <main className="flex min-h-screen items-center justify-center bg-[#faf7f2] p-6">
-            <div className="w-full max-w-md rounded-3xl bg-white p-10 text-center">
+        <main className="relative min-h-screen overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] flex items-center justify-center p-5">
+            <CoffeeBackground />
+            <div className="w-full max-w-md rounded-3xl relative p-10 text-center">
                 <div className="text-6xl">✅</div>
 
                 <h1 className="mt-5 text-3xl font-bold">

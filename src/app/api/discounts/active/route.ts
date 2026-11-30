@@ -1,32 +1,25 @@
 import { connection, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, notExists } from "drizzle-orm";
 
 import { db } from "@/app/db";
-import { users, userDiscounts } from "@/app/db/schema";
+import { users, orders, userDiscounts } from "@/app/db/schema";
 
 export async function GET() {
   await connection();
 
   try {
     const { userId } = await auth();
-    console.log("Clerk user id:", userId);
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-   const [user] = await db
-  .select({
-    id: users.id,
-    name: users.name,
-    role: users.role,
-  })
-  .from(users)
-  .where(eq(users.clerkId, userId))
-  .limit(1);
-
-console.log("CURRENT USER:", user);
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.clerkId, userId))
+      .limit(1);
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -45,6 +38,14 @@ console.log("CURRENT USER:", user);
           eq(userDiscounts.status, "active"),
           gt(userDiscounts.expiresAt, new Date()),
           isNull(userDiscounts.usedAt),
+
+          // Discount must not belong to any existing order
+          notExists(
+            db
+              .select({ id: orders.id })
+              .from(orders)
+              .where(eq(orders.discountId, userDiscounts.id)),
+          ),
         ),
       )
       .orderBy(desc(userDiscounts.expiresAt))
