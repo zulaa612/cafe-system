@@ -5,9 +5,10 @@ import { eq, desc } from "drizzle-orm";
 import { db } from "@/app/db";
 import { products, users } from "@/app/db/schema";
 import { CoffeeBackground } from "@/components/ui/CoffeeBackground";
-import { UserButton } from "@clerk/nextjs";
+import ClientUserButton from "@/components/ui/client-user-button";
 import Link from "next/link";
 import AddToCartButton from "./components/add-to-cart-button";
+import DiscountBanner from "@/components/discount/discount-banner";
 
 async function DashboardContent() {
     const { userId } = await auth();
@@ -41,7 +42,7 @@ async function DashboardContent() {
                 Find your favorite.
             </p>
             <div className="flex mt-5 items-center justify-end gap-2"><p className="animate-fade-up delay-100 text-xs md:text-sm tracking-[0.3em] font-bold uppercase text-amber-200/80">My Account</p>
-                <UserButton appearance={{ elements: { avatarBox: "h-20 w-20" } }} />
+                <ClientUserButton />
 
                 <Link
                     href="/cart"
@@ -55,6 +56,9 @@ async function DashboardContent() {
             </div>
 
             <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-8 w-full">
+                    <DiscountBanner />
+                </div>
                 {data.map((product) => (
                     <div
                         key={product.id}

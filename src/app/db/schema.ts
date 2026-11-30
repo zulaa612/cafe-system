@@ -44,14 +44,61 @@ export const products = pgTable("products", {
   category: varchar("category", {
     length: 100,
   }).notNull(),
+
   imageUrl: text("image_url"),
 
   isAvailable: boolean("is_available").notNull().default(true),
 
-  createdAt: timestamp("created_at", { withTimezone: true })
+  createdAt: timestamp("created_at", {
+    withTimezone: true,
+  })
     .defaultNow()
     .notNull(),
 });
+
+export const userDiscounts = pgTable(
+  "user_discounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+
+    percentage: integer("percentage").notNull(),
+
+    status: text("status").notNull().default("active"),
+
+    campaignDate: date("campaign_date").notNull(),
+
+    createdAt: timestamp("created_at", {
+      withTimezone: true,
+    })
+      .notNull()
+      .defaultNow(),
+
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+    }).notNull(),
+
+    usedAt: timestamp("used_at", {
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    uniqueIndex("user_discount_daily_unique").on(
+      table.userId,
+      table.campaignDate,
+    ),
+
+    check("discount_percentage_check", sql`${table.percentage} IN (5, 10)`),
+
+    check(
+      "discount_status_check",
+      sql`${table.status} IN ('active', 'used', 'expired')`,
+    ),
+  ],
+);
 
 export const orderStatus = pgEnum("order_status", [
   "pending",
@@ -90,6 +137,14 @@ export const orders = pgTable(
       withTimezone: true,
     }),
 
+    subtotalAmount: integer("subtotal_amount"),
+
+    discountAmount: integer("discount_amount").notNull().default(0),
+
+    discountId: uuid("discount_id")
+      .unique()
+      .references(() => userDiscounts.id),
+
     totalAmount: integer("total_amount").notNull(),
 
     createdAt: timestamp("created_at", {
@@ -103,9 +158,11 @@ export const orders = pgTable(
 
 export const orderItems = pgTable("order_items", {
   id: uuid("id").defaultRandom().primaryKey(),
+
   orderId: uuid("order_id")
     .notNull()
     .references(() => orders.id),
+
   productId: uuid("product_id")
     .notNull()
     .references(() => products.id),
@@ -120,48 +177,6 @@ export const orderItems = pgTable("order_items", {
 
   subtotal: integer("subtotal").notNull(),
 });
-
-export const userDiscounts = pgTable(
-  "user_discounts",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id),
-
-    percentage: integer("percentage").notNull(),
-
-    status: text("status").notNull().default("active"),
-
-    campaignDate: date("campaign_date").notNull(),
-
-    createdAt: timestamp("created_at", {
-      withTimezone: true,
-    })
-      .notNull()
-      .defaultNow(),
-
-    expiresAt: timestamp("expires_at", {
-      withTimezone: true,
-    }).notNull(),
-
-    usedAt: timestamp("used_at", {
-      withTimezone: true,
-    }),
-  },
-  (table) => [
-    uniqueIndex("user_discount_daily_unique").on(
-      table.userId,
-      table.campaignDate,
-    ),
-    check("discount_percentage_check", sql`${table.percentage} IN (5, 10)`),
-    check(
-      "discount_status_check",
-      sql`${table.status} IN ('active', 'used', 'expired')`,
-    ),
-  ],
-);
 
 export const marketingMessages = pgTable("marketing_messages", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -186,6 +201,12 @@ export const marketingMessages = pgTable("marketing_messages", {
     .defaultNow(),
 
   sentAt: timestamp("sent_at", {
+    withTimezone: true,
+  }),
+
+  providerMessageId: text("provider_message_id"),
+
+  sandboxTestedAt: timestamp("sandbox_tested_at", {
     withTimezone: true,
   }),
 });

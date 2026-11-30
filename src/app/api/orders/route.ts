@@ -1,9 +1,23 @@
 import { connection, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { desc, eq, inArray, sql } from "drizzle-orm";
-
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  notInArray,
+  sql,
+} from "drizzle-orm";
+import {
+  users,
+  orders,
+  products,
+  orderItems,
+  userDiscounts,
+} from "@/app/db/schema";
 import { db } from "@/app/db";
-import { users, orders, products, orderItems } from "@/app/db/schema";
 
 type CartItem = {
   productId: string;
@@ -37,31 +51,12 @@ export async function GET() {
         paymentStatus: orders.paymentStatus,
         totalAmount: orders.totalAmount,
         createdAt: orders.createdAt,
-        customerName: users.name,
-        customerPhone: users.phone,
       })
       .from(orders)
-      .innerJoin(users, eq(orders.userId, users.id))
-      .where(
-        sql`
-    ${orders.createdAt} >= (
-      (date_trunc(
-        'day',
-        NOW() AT TIME ZONE 'Asia/Ulaanbaatar'
-      )) AT TIME ZONE 'Asia/Ulaanbaatar'
-    )
-    AND
-    ${orders.createdAt} < (
-      (date_trunc(
-        'day',
-        NOW() AT TIME ZONE 'Asia/Ulaanbaatar'
-      ) + INTERVAL '1 day') AT TIME ZONE 'Asia/Ulaanbaatar'
-    )
-  `,
-      )
+      .where(eq(orders.userId, user.id))
       .orderBy(desc(orders.createdAt))
       .limit(100);
-      
+
     return NextResponse.json(data);
   } catch (error) {
     console.error("GET orders:", error);
@@ -179,13 +174,50 @@ export async function POST(request: Request) {
     }
 
     const order = await db.transaction(async (tx) => {
+      const [discount] = await tx
+        .select({
+          id: userDiscounts.id,
+          percentage: userDiscounts.percentage,
+        })
+        .from(userDiscounts)
+        .where(
+          and(
+            eq(userDiscounts.userId, user.id),
+            eq(userDiscounts.status, "active"),
+            gt(userDiscounts.expiresAt, new Date()),
+            isNull(userDiscounts.usedAt),
+
+            notInArray(
+              userDiscounts.id,
+              tx
+                .select({ id: orders.discountId })
+                .from(orders)
+                .where(sql`${orders.discountId} IS NOT NULL`),
+            ),
+          ),
+        )
+        .orderBy(desc(userDiscounts.expiresAt))
+        .limit(1);
+
+      const percentage =
+        discount && [5, 10].includes(discount.percentage)
+          ? discount.percentage
+          : 0;
+
+      const discountAmount = Math.floor((totalAmount * percentage) / 100);
+
+      const finalAmount = totalAmount - discountAmount;
+
       const [newOrder] = await tx
         .insert(orders)
         .values({
           userId: user.id,
           status: "pending",
           paymentStatus: "unpaid",
-          totalAmount,
+          subtotalAmount: totalAmount,
+          discountAmount,
+          discountId: percentage > 0 ? discount!.id : null,
+          totalAmount: finalAmount,
         })
         .returning();
 

@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/app/db";
-import { orders } from "@/app/db/schema";
+import { orders, userDiscounts } from "@/app/db/schema";
 import { wireRequest } from "@/lib/wire";
 
 type WireEvent = {
@@ -12,6 +12,13 @@ type WireEvent = {
   data?: {
     id: string;
   };
+};
+
+type PaymentIntent = {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
 };
 
 function verifySignature(raw: string, header: string) {
@@ -67,15 +74,10 @@ export async function POST(request: Request) {
 
     const signature = request.headers.get("WirePayment-Signature") ?? "";
 
-    console.log("WIRE WEBHOOK RECEIVED", {
-      hasSignature: Boolean(signature),
-      hasSecret: Boolean(process.env.WIRE_WEBHOOK_SECRET),
-    });
+    const verification = verifySignature(raw, signature);
 
-    const result = verifySignature(raw, signature);
-
-    if (result !== "valid") {
-      console.error("WIRE SIGNATURE FAILED:", result);
+    if (verification !== "valid") {
+      console.error("WIRE SIGNATURE FAILED:", verification);
 
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
@@ -85,9 +87,7 @@ export async function POST(request: Request) {
     console.log("WIRE EVENT:", event.type);
 
     if (event.type === "endpoint.verification") {
-      console.log("WIRE ENDPOINT VERIFIED");
-
-      return NextResponse.json({ received: true }, { status: 200 });
+      return NextResponse.json({ received: true });
     }
 
     if (event.type !== "payment_intent.succeeded") {
@@ -98,12 +98,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid event" }, { status: 400 });
     }
 
-    const intent = await wireRequest<{
-      id: string;
-      status: string;
-      amount: number;
-      currency: string;
-    }>(`/payment_intents/${event.data.id}`);
+    const intent = await wireRequest<PaymentIntent>(
+      `/payment_intents/${event.data.id}`,
+    );
 
     if (intent.status !== "succeeded") {
       return NextResponse.json(
@@ -112,56 +109,89 @@ export async function POST(request: Request) {
       );
     }
 
-    const [order] = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.wireIntentId, intent.id))
-      .limit(1);
+    const result = await db.transaction(async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(orders)
+        .where(eq(orders.wireIntentId, intent.id))
+        .for("update")
+        .limit(1);
 
-    if (
-      !order ||
-      order.totalAmount !== intent.amount ||
-      intent.currency !== "MNT"
-    ) {
-      console.error("WIRE PAYMENT MISMATCH");
+      if (
+        !order ||
+        order.totalAmount !== intent.amount ||
+        intent.currency !== "MNT"
+      ) {
+        return { error: "Payment mismatch" } as const;
+      }
 
-      return NextResponse.json({ error: "Payment mismatch" }, { status: 409 });
-    }
+      if (!["unpaid", "pending", "paid"].includes(order.paymentStatus)) {
+        return { error: "Payment state conflict" } as const;
+      }
 
-    if (order.paymentStatus === "paid") {
-      return NextResponse.json({
+      const alreadyPaid = order.paymentStatus === "paid";
+      const paidAt = order.paidAt ?? new Date();
+
+      if (!alreadyPaid) {
+        const [updatedOrder] = await tx
+          .update(orders)
+          .set({
+            paymentStatus: "paid",
+            paidAt,
+          })
+          .where(
+            and(
+              eq(orders.id, order.id),
+              inArray(orders.paymentStatus, ["unpaid", "pending"]),
+            ),
+          )
+          .returning({ id: orders.id });
+
+        if (!updatedOrder) {
+          throw new Error("Order payment update failed");
+        }
+      }
+
+      if (order.discountId) {
+        const [updatedDiscount] = await tx
+          .update(userDiscounts)
+          .set({
+            status: "used",
+            usedAt: sql`COALESCE(${userDiscounts.usedAt}, ${paidAt})`,
+          })
+          .where(
+            and(
+              eq(userDiscounts.id, order.discountId),
+              eq(userDiscounts.userId, order.userId),
+            ),
+          )
+          .returning({
+            id: userDiscounts.id,
+            status: userDiscounts.status,
+          });
+
+        if (!updatedDiscount) {
+          throw new Error("Order discount update failed");
+        }
+      }
+
+      return {
         received: true,
-        alreadyPaid: true,
-      });
+        alreadyPaid,
+        orderId: order.id,
+        discountUpdated: Boolean(order.discountId),
+      } as const;
+    });
+
+    if ("error" in result) {
+      console.error("WIRE WEBHOOK:", result.error);
+
+      return NextResponse.json({ error: result.error }, { status: 409 });
     }
 
-    const updated = await db
-      .update(orders)
-      .set({
-        paymentStatus: "paid",
-        paidAt: new Date(),
-      })
-      .where(
-        and(
-          eq(orders.id, order.id),
-          eq(orders.wireIntentId, intent.id),
-          inArray(orders.paymentStatus, ["unpaid", "pending"]),
-        ),
-      )
-      .returning({ id: orders.id });
+    console.log("WIRE PAYMENT SUCCESS", result);
 
-    if (updated.length === 0) {
-      console.error("WIRE ORDER UPDATE SKIPPED");
-
-      return NextResponse.json(
-        { error: "Payment state conflict" },
-        { status: 500 },
-      );
-    }
-
-    console.log("WIRE PAYMENT SUCCESS");
-
-    return NextResponse.json({ received: true });
+    return NextResponse.json(result);
   } catch (error) {
     console.error("WIRE WEBHOOK ERROR:", error);
 
