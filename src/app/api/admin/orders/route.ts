@@ -23,10 +23,15 @@ export async function GET() {
         id: orders.id,
         status: orders.status,
         paymentStatus: orders.paymentStatus,
+        customerType: orders.customerType,
+        subtotalAmount: orders.subtotalAmount,
+        discountAmount: orders.discountAmount,
         totalAmount: orders.totalAmount,
         createdAt: orders.createdAt,
         customerName: users.name,
         customerPhone: users.phone,
+        className: users.className,
+        roomNumber: users.roomNumber,
       })
       .from(orders)
       .innerJoin(users, eq(orders.userId, users.id))
@@ -58,17 +63,28 @@ export async function GET() {
       id: order.id,
       status: order.status,
       paymentStatus: order.paymentStatus,
+      customerType: order.customerType,
+      subtotalAmount: order.subtotalAmount,
+      discountAmount: order.discountAmount,
       totalAmount: order.totalAmount,
       createdAt: order.createdAt.toISOString(),
 
       customer: {
         name: order.customerName,
         phone: order.customerPhone,
+        className: order.className,
+        roomNumber: order.roomNumber,
       },
 
       items: items
         .filter((item) => item.orderId === order.id)
-        .map(({ orderId, ...item }) => item),
+        .map((item) => ({
+          id: item.id,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          subtotal: item.subtotal,
+        })),
     }));
 
     return NextResponse.json(result);

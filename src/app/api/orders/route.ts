@@ -24,6 +24,8 @@ type OrderLineItem = {
   subtotal: number;
 };
 
+type CustomerType = "student" | "teacher";
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -54,6 +56,7 @@ export async function GET() {
         id: orders.id,
         status: orders.status,
         paymentStatus: orders.paymentStatus,
+        customerType: orders.customerType,
         totalAmount: orders.totalAmount,
         subtotalAmount: orders.subtotalAmount,
         discountAmount: orders.discountAmount,
@@ -88,7 +91,12 @@ export async function POST(request: Request) {
     }
 
     const [user] = await db
-      .select({ id: users.id })
+      .select({
+        id: users.id,
+        role: users.role,
+        className: users.className,
+        roomNumber: users.roomNumber,
+      })
       .from(users)
       .where(eq(users.clerkId, userId))
       .limit(1);
@@ -97,11 +105,38 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    if (user.role === "admin") {
+      return NextResponse.json(
+        { error: "Admin cannot place customer orders" },
+        { status: 403 },
+      );
+    }
+
+    if (!user.className?.trim() || !user.roomNumber?.trim()) {
+      return NextResponse.json(
+        {
+          error: "Please complete your class and room number first.",
+          redirectTo: "/complete-profile",
+        },
+        { status: 409 },
+      );
+    }
+
     const body = await request.json().catch(() => null);
 
     const items: unknown = body?.items;
     const expectedTotal: unknown = body?.expectedTotal;
     const expectedDiscountId: unknown = body?.expectedDiscountId;
+    const customerType: unknown = body?.customerType ?? "student";
+
+    if (customerType !== "student" && customerType !== "teacher") {
+      return NextResponse.json(
+        { error: "Invalid customer type" },
+        { status: 400 },
+      );
+    }
+
+    const selectedCustomerType: CustomerType = customerType;
 
     if (
       typeof expectedTotal !== "number" ||
@@ -217,40 +252,46 @@ export async function POST(request: Request) {
     }
 
     const order = await db.transaction(async (tx) => {
-      const [discount] = await tx
-        .select({
-          id: userDiscounts.id,
-          percentage: userDiscounts.percentage,
-        })
-        .from(userDiscounts)
-        .where(
-          and(
-            eq(userDiscounts.userId, user.id),
-            eq(userDiscounts.status, "active"),
-            gt(userDiscounts.expiresAt, new Date()),
-            isNull(userDiscounts.usedAt),
+      let discountAmount = 0;
+      let selectedDiscountId: string | null = null;
 
-            notExists(
-              tx
-                .select({ id: orders.id })
-                .from(orders)
-                .where(eq(orders.discountId, userDiscounts.id)),
+      if (selectedCustomerType === "teacher") {
+        discountAmount = Math.floor((subtotalAmount * 50) / 100);
+      } else {
+        const [discount] = await tx
+          .select({
+            id: userDiscounts.id,
+            percentage: userDiscounts.percentage,
+          })
+          .from(userDiscounts)
+          .where(
+            and(
+              eq(userDiscounts.userId, user.id),
+              eq(userDiscounts.status, "active"),
+              gt(userDiscounts.expiresAt, new Date()),
+              isNull(userDiscounts.usedAt),
+              notExists(
+                tx
+                  .select({ id: orders.id })
+                  .from(orders)
+                  .where(eq(orders.discountId, userDiscounts.id)),
+              ),
             ),
-          ),
-        )
-        .orderBy(desc(userDiscounts.expiresAt))
-        .limit(1);
+          )
+          .orderBy(desc(userDiscounts.expiresAt))
+          .limit(1);
 
-      const percentage =
-        discount && [5, 10].includes(discount.percentage)
-          ? discount.percentage
-          : 0;
+        const percentage =
+          discount && [5, 10].includes(discount.percentage)
+            ? discount.percentage
+            : 0;
 
-      const discountAmount = Math.floor((subtotalAmount * percentage) / 100);
+        discountAmount = Math.floor((subtotalAmount * percentage) / 100);
+
+        selectedDiscountId = percentage > 0 ? discount!.id : null;
+      }
 
       const finalAmount = subtotalAmount - discountAmount;
-
-      const selectedDiscountId = percentage > 0 ? discount!.id : null;
 
       if (
         finalAmount !== expectedTotal ||
@@ -263,6 +304,7 @@ export async function POST(request: Request) {
         .insert(orders)
         .values({
           userId: user.id,
+          customerType: selectedCustomerType,
           status: "pending",
           paymentStatus: "unpaid",
           subtotalAmount,
@@ -282,7 +324,9 @@ export async function POST(request: Request) {
       return newOrder;
     });
 
-    return NextResponse.json(order, { status: 201 });
+    return NextResponse.json(order, {
+      status: 201,
+    });
   } catch (error) {
     if (error instanceof Error && error.message === "CHECKOUT_QUOTE_CHANGED") {
       return NextResponse.json(
@@ -304,6 +348,7 @@ export async function POST(request: Request) {
     };
 
     const code = dbError.cause?.code ?? dbError.code;
+
     const constraint =
       dbError.cause?.constraint_name ?? dbError.constraint_name;
 

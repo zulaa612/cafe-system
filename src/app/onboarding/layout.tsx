@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-
 import { db } from "@/app/db";
 import { users } from "@/app/db/schema";
 
@@ -22,6 +21,8 @@ async function OnboardingGuard({
     const [user] = await db
         .select({
             role: users.role,
+            className: users.className,
+            roomNumber: users.roomNumber,
         })
         .from(users)
         .where(eq(users.clerkId, userId))
@@ -32,6 +33,13 @@ async function OnboardingGuard({
     }
 
     if (user) {
+        if (
+            !user.className?.trim() ||
+            !user.roomNumber?.trim()
+        ) {
+            redirect("/complete-profile");
+        }
+
         redirect("/menu");
     }
 

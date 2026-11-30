@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -63,18 +64,42 @@ export default function OrderCard({
     const isPaid = order.paymentStatus === "paid";
 
     return (
-        <article className="relative z-10 w-full rounded-2xl border backdrop-blur-md md:p-10 border-white/40 p-5 shadow-2xl">
+        <article className="relative z-10 w-full rounded-2xl border border-white/40 p-5 shadow-2xl backdrop-blur-md md:p-10">
             <header className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="font-bold text-white">
                         Order #{order.id.slice(0, 8).toUpperCase()}
                     </h2>
 
-                    <p className="mt-1 text-sm text-white">
-                        {order.customer.name} · {order.customer.phone}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-white">
+                            {order.customer.name}
+                        </span>
+
+                        {order.customer.className && (
+                            <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">
+                                {order.customer.className}
+                            </span>
+                        )}
+
+                        {order.customer.roomNumber && (
+                            <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">
+                                Room {order.customer.roomNumber}
+                            </span>
+                        )}
+                    </div>
+
+                    <p className="mt-2 text-sm text-white/80">
+                        {order.customer.phone}
                     </p>
 
-                    <p className="mt-1 text-xs text-white">
+                    <span className="mt-2 inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white">
+                        {order.customerType === "teacher"
+                            ? "Teacher"
+                            : "Student"}
+                    </span>
+
+                    <p className="mt-2 text-xs text-white/80">
                         {new Date(order.createdAt).toLocaleString("mn-MN", {
                             timeZone: "Asia/Ulaanbaatar",
                         })}
@@ -110,12 +135,31 @@ export default function OrderCard({
 
             <div className="my-5 border-t border-[#eee5dc]" />
 
-            <div className="flex items-center justify-between">
-                <span className="font-semibold text-white">Total</span>
+            <div className="space-y-2">
+                {order.subtotalAmount !== null && (
+                    <div className="flex items-center justify-between text-sm text-white/80">
+                        <span>Subtotal</span>
+                        <span>
+                            {order.subtotalAmount.toLocaleString("mn-MN")}₮
+                        </span>
+                    </div>
+                )}
 
-                <span className="text-xl font-bold">
-                    {order.totalAmount.toLocaleString("mn-MN")}₮
-                </span>
+                {order.discountAmount > 0 && (
+                    <div className="flex items-center justify-between text-sm text-green-200">
+                        <span>Discount</span>
+                        <span>
+                            -{order.discountAmount.toLocaleString("mn-MN")}₮
+                        </span>
+                    </div>
+                )}
+
+                <div className="flex items-center justify-between text-white">
+                    <span className="font-semibold">Total</span>
+                    <span className="text-xl font-bold">
+                        {order.totalAmount.toLocaleString("mn-MN")}₮
+                    </span>
+                </div>
             </div>
 
             <div className="mt-5 space-y-3 rounded-xl bg-[#faf7f2] p-4">
@@ -146,7 +190,6 @@ export default function OrderCard({
                 </div>
             </div>
 
-            {/* Захиалгын үйлдлүүд */}
             <div className="mt-5 flex flex-wrap gap-3">
                 {next && (
                     <button
@@ -162,9 +205,7 @@ export default function OrderCard({
                             <CheckCircle2 size={17} />
                         )}
 
-                        {busy
-                            ? "Updating..."
-                            : actionLabels[order.status]}
+                        {busy ? "Updating..." : actionLabels[order.status]}
                     </button>
                 )}
 
@@ -176,7 +217,7 @@ export default function OrderCard({
                                 onUpdate(order.id, "cancelled");
                             }
                         }}
-                        className="flex items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-medium text-red-600 disabled:opacity-50"
+                        className="flex items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-medium text-red-300 disabled:opacity-50"
                     >
                         <XCircle size={17} />
                         Cancel
@@ -185,7 +226,7 @@ export default function OrderCard({
             </div>
 
             {!isPaid && next && (
-                <p className="mt-3 text-xs text-amber-700">
+                <p className="mt-3 text-xs text-amber-200">
                     Payment must be confirmed before preparing this order.
                 </p>
             )}

@@ -1,7 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-
 import { db } from "@/app/db";
 import { users } from "@/app/db/schema";
 
@@ -29,25 +28,46 @@ export async function POST(request: Request) {
     if (existingUser) {
       return NextResponse.json({
         message: "Profile already exists",
-        user: existingUser,
         redirectTo: "/menu",
       });
     }
 
-    const body = await request.json();
+    const body: unknown = await request.json();
 
-    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Invalid request body" },
+        { status: 400 },
+      );
+    }
 
-    const phone = body.phone;
+    const data = body as Record<string, unknown>;
 
-    if (
-      name.length < 2 ||
-      name.length > 100 ||
-      typeof phone !== "string" ||
-      !/^\+976\d{8}$/.test(phone)
-    ) {
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+
+    const phone = typeof data.phone === "string" ? data.phone : "";
+
+    const className =
+      typeof data.className === "string" ? data.className.trim() : "";
+
+    const roomNumber =
+      typeof data.roomNumber === "string" ? data.roomNumber.trim() : "";
+
+    if (name.length < 2 || name.length > 100 || !/^\+976\d{8}$/.test(phone)) {
       return NextResponse.json(
         { error: "Invalid name or phone number" },
+        { status: 400 },
+      );
+    }
+
+    if (
+      className.length < 1 ||
+      className.length > 50 ||
+      roomNumber.length < 1 ||
+      roomNumber.length > 20
+    ) {
+      return NextResponse.json(
+        { error: "Invalid class or room number" },
         { status: 400 },
       );
     }
@@ -58,11 +78,16 @@ export async function POST(request: Request) {
         clerkId: userId,
         name,
         phone,
+        className,
+        roomNumber,
       })
       .onConflictDoNothing({
         target: users.clerkId,
       })
-      .returning();
+      .returning({
+        id: users.id,
+        role: users.role,
+      });
 
     if (!user) {
       return NextResponse.json({
@@ -74,7 +99,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message: "Profile created",
-        user,
         redirectTo: "/menu",
       },
       { status: 201 },

@@ -12,6 +12,8 @@ export type PaymentStatus =
   | "failed"
   | "refunded";
 
+export type CustomerType = "student" | "teacher";
+
 export type AdminOrderItem = {
   id: string;
   productName: string;
@@ -24,12 +26,19 @@ export type AdminOrder = {
   id: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  customerType: CustomerType;
+
+  subtotalAmount: number | null;
+  discountAmount: number;
   totalAmount: number;
+
   createdAt: string;
 
   customer: {
     name: string;
     phone: string;
+    className: string | null;
+    roomNumber: string | null;
   };
 
   items: AdminOrderItem[];

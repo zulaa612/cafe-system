@@ -24,6 +24,10 @@ export const users = pgTable("users", {
   phone: varchar("phone", { length: 12 }).notNull().unique(),
 
   role: varchar("role", { length: 20 }).notNull().default("customer"),
+  className: varchar("class_name", { length: 50 }),
+  roomNumber: varchar("room_number", { length: 20 }),
+
+  isTeacherVerified: boolean("is_teacher_verified").notNull().default(false),
 
   createdAt: timestamp("created_at", {
     withTimezone: true,
@@ -116,6 +120,8 @@ export const paymentStatus = pgEnum("payment_status", [
   "refunded",
 ]);
 
+export const customerType = pgEnum("customer_type", ["student", "teacher"]);
+
 export const orders = pgTable(
   "orders",
   {
@@ -124,6 +130,8 @@ export const orders = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id),
+
+    customerType: customerType("customer_type").notNull().default("student"),
 
     status: orderStatus("status").notNull().default("pending"),
 

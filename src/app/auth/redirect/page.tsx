@@ -18,6 +18,8 @@ async function RedirectByRole(): Promise<ReactNode> {
     const [user] = await db
         .select({
             role: users.role,
+            className: users.className,
+            roomNumber: users.roomNumber,
         })
         .from(users)
         .where(eq(users.clerkId, userId))
@@ -27,11 +29,18 @@ async function RedirectByRole(): Promise<ReactNode> {
         redirect("/admin/products");
     }
 
-    if (user) {
-        redirect("/menu");
+    if (!user) {
+        redirect("/onboarding");
     }
 
-    redirect("/onboarding");
+    if (
+        !user.className?.trim() ||
+        !user.roomNumber?.trim()
+    ) {
+        redirect("/complete-profile");
+    }
+
+    redirect("/menu");
 }
 
 export default function AuthRedirectPage() {

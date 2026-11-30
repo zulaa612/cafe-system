@@ -1,6 +1,4 @@
-
 "use client";
-
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
@@ -13,6 +11,9 @@ export default function OnboardingPage() {
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [className, setClassName] = useState("");
+  const [roomNumber, setRoomNumber] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -24,15 +25,38 @@ export default function OnboardingPage() {
     setError("");
 
     const trimmedName = name.trim();
+    const trimmedClassName = className.trim();
+    const trimmedRoomNumber = roomNumber.trim();
+
     const normalizedPhone = `+976${phone}`;
 
+    // Validate name
     if (trimmedName.length < 2 || trimmedName.length > 100) {
       setError("Please enter your name correctly.");
       return;
     }
 
+    // Validate phone
     if (!/^\+976\d{8}$/.test(normalizedPhone)) {
       setError("The phone number must be 8 digits.");
+      return;
+    }
+
+    // Validate class
+    if (
+      trimmedClassName.length < 1 ||
+      trimmedClassName.length > 50
+    ) {
+      setError("Please enter a valid class.");
+      return;
+    }
+
+    // Validate room number
+    if (
+      trimmedRoomNumber.length < 1 ||
+      trimmedRoomNumber.length > 20
+    ) {
+      setError("Please enter a valid room number.");
       return;
     }
 
@@ -47,6 +71,8 @@ export default function OnboardingPage() {
         body: JSON.stringify({
           name: trimmedName,
           phone: normalizedPhone,
+          className: trimmedClassName,
+          roomNumber: trimmedRoomNumber,
         }),
       });
 
@@ -54,15 +80,21 @@ export default function OnboardingPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error ?? "Error saving your information."
+          typeof data.error === "string"
+            ? data.error
+            : "Error saving your information."
         );
       }
 
+      // Redirect based on server response
       router.replace(
-        typeof data.redirectTo === "string"
+        typeof data.redirectTo === "string" &&
+          data.redirectTo.startsWith("/") &&
+          !data.redirectTo.startsWith("//")
           ? data.redirectTo
           : "/auth/redirect"
       );
+
       router.refresh();
     } catch (err) {
       setError(
@@ -75,15 +107,18 @@ export default function OnboardingPage() {
     }
   }
 
+  // Loading Clerk
   if (!isLoaded) {
     return (
       <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#351200] text-amber-100">
         <CoffeeBackground />
+
         <p className="relative z-10">Loading...</p>
       </main>
     );
   }
 
+  // Not signed in
   if (!isSignedIn) {
     return (
       <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] p-5 text-white">
@@ -107,7 +142,9 @@ export default function OnboardingPage() {
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-linear-to-br from-[#351200] via-[#c57a4f] to-[#2b1101] p-5">
       <CoffeeBackground />
 
+      {/* Onboarding Card */}
       <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/10 p-8 text-center shadow-2xl backdrop-blur-md md:p-10">
+
         {/* Logo */}
         <div className="mb-5 flex flex-col items-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/30 bg-amber-500/10 text-2xl">
@@ -118,7 +155,7 @@ export default function OnboardingPage() {
             Welcome to
           </p>
 
-          <h1 className="animate-fade-up delay-200 mt-3 bg-linear-to-bl from-white to-[#eed70a] bg-clip-text font-sans text-6xl font-bold leading-tight text-transparent">
+          <h1 className="animate-fade-up delay-200 mt-3 bg-linear-to-bl from-white to-[#eed70a] bg-clip-text font-sans text-5xl font-bold leading-tight text-transparent md:text-6xl">
             Pinecone Coffee House
           </h1>
         </div>
@@ -127,6 +164,7 @@ export default function OnboardingPage() {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-5">
+
           {/* Name */}
           <div>
             <label
@@ -181,6 +219,48 @@ export default function OnboardingPage() {
                 className="w-full bg-transparent px-4 py-3 text-white placeholder:text-white/40 focus:outline-none"
               />
             </div>
+          </div>
+
+          {/* Class */}
+          <div>
+            <label
+              htmlFor="className"
+              className="mb-2 block text-sm font-medium text-[#F5E4CA]"
+            >
+              Class
+            </label>
+
+            <input
+              id="className"
+              type="text"
+              required
+              maxLength={50}
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              placeholder="Example: 10A"
+              className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white placeholder:text-white/40 focus:border-amber-300 focus:outline-none"
+            />
+          </div>
+
+          {/* Room Number */}
+          <div>
+            <label
+              htmlFor="roomNumber"
+              className="mb-2 block text-sm font-medium text-[#F5E4CA]"
+            >
+              Room Number
+            </label>
+
+            <input
+              id="roomNumber"
+              type="text"
+              required
+              maxLength={20}
+              value={roomNumber}
+              onChange={(e) => setRoomNumber(e.target.value)}
+              placeholder="Example: 305"
+              className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white placeholder:text-white/40 focus:border-amber-300 focus:outline-none"
+            />
           </div>
 
           {/* Error */}
